@@ -1,0 +1,700 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Inaccurate Drive simulator</title>
+<meta name="claude:search" content="An online simulator for the Inaccurate Drive guitar pedal, a stereo drive that rolls new random settings on every note. Play built-in guitar DI loops or your own recording through the pedal and a Neural Amp Modeler amp and cabinet, turn the Random, Lower and Upper knobs, and watch each roll's drive, filter, EQ, modulation and stereo values. Looks like a black boutique pedal beside a dark rig panel.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo+Black&family=Fira+Sans:wght@400;500;700;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#0f0f11;--panel:#18181b;--line:#2b2b30;--ink:#ece6d8;--mute:#9a958b;--red:#e2363b;--blue:#3b7bff}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 'Fira Sans',system-ui,sans-serif;overflow-x:clip}
+button,select,input{font:inherit;color:inherit}
+h1,h2{margin:0;font-weight:800}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+header{padding:22px 24px 6px;max-width:1240px;margin:auto;display:flex;align-items:baseline;gap:16px;flex-wrap:wrap}
+header h1{font-family:'Archivo Black';font-weight:400;font-size:clamp(30px,5vw,46px);line-height:1.05;letter-spacing:-.01em}
+header h1 span{color:var(--red)}
+header p{margin:0;color:var(--mute);font-size:15px}
+main{max-width:1240px;margin:auto;padding:12px 24px 48px;display:grid;grid-template-columns:minmax(0,400px) minmax(0,1fr);gap:28px;align-items:start}
+@media(max-width:860px){main{grid-template-columns:minmax(0,1fr)}}
+</style>
+<header>
+  <h1>Inaccurate <span>Drive</span></h1>
+  <p>Every note gets its own sound. Pick a loop, press play, and turn the knobs.</p>
+</header>
+
+<main>
+<style>
+.pedal-wrap{position:sticky;top:16px}
+@media(max-width:860px){.pedal-wrap{position:static;max-width:400px;margin:auto;width:100%}}
+#pedal{width:100%;height:auto;display:block;touch-action:none;user-select:none;filter:drop-shadow(0 18px 30px rgba(0,0,0,.55))}
+#pedal .knob,#pedal .fs{cursor:pointer}
+#pedal .knob:focus,#pedal .fs:focus{outline:none}
+#pedal .knob:focus-visible circle.cap,#pedal .fs:focus-visible .nut{stroke:#fff;stroke-width:.5}
+.pedal-note{color:var(--mute);font-size:13px;text-align:center;margin:10px 0 0}
+.rollbtn{display:block;margin:12px auto 0;background:none;border:1px solid var(--line);border-radius:999px;padding:10px 20px;min-height:44px;cursor:pointer;color:var(--ink)}
+.rollbtn:hover{border-color:var(--mute)}
+</style>
+<section class="pedal-wrap" aria-label="Pedal">
+<svg id="pedal" viewBox="-4 -4 74 132" role="img" aria-label="The Inaccurate Drive pedal">
+  <defs>
+    <radialGradient id="gRed" cx=".35" cy=".3" r=".8"><stop offset="0" stop-color="#ff6b6f"/><stop offset=".6" stop-color="#c81d25"/><stop offset="1" stop-color="#8a1016"/></radialGradient>
+    <radialGradient id="gAlu" cx=".35" cy=".3" r=".8"><stop offset="0" stop-color="#f1f2f4"/><stop offset=".6" stop-color="#a9adb4"/><stop offset="1" stop-color="#6c7077"/></radialGradient>
+    <radialGradient id="gCap" cx=".38" cy=".33" r=".75"><stop offset="0" stop-color="#fff"/><stop offset=".55" stop-color="#cfd2d7"/><stop offset="1" stop-color="#7d8188"/></radialGradient>
+    <linearGradient id="gNutR" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ff5a5f"/><stop offset=".5" stop-color="#c41e25"/><stop offset="1" stop-color="#6e0d11"/></linearGradient>
+    <linearGradient id="gNutB" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#5b74d6"/><stop offset=".5" stop-color="#1f3796"/><stop offset="1" stop-color="#101c55"/></linearGradient>
+    <linearGradient id="gBody" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#232327"/><stop offset="1" stop-color="#121214"/></linearGradient>
+    <radialGradient id="gGlow"><stop offset="0" stop-color="currentColor" stop-opacity=".7"/><stop offset="1" stop-color="currentColor" stop-opacity="0"/></radialGradient>
+  </defs>
+  <rect x="0" y="0" width="66" height="122" rx="3.2" fill="url(#gBody)" stroke="#3a3a40" stroke-width=".35"/>
+  <g id="art" fill="#ece6d8" font-family="Fira Sans" font-weight="800" text-anchor="middle">
+    <g fill="#8e897f" font-size="1.6" font-weight="700"><text x="12" y="5.2">L</text><text x="26" y="5.2">R</text><text x="40" y="5.2">9V</text><text x="54" y="5.2">IN</text></g>
+    <text x="33" y="33.4" font-size="3.2" letter-spacing=".25">RANDOM</text>
+    <text x="14" y="53.6" font-size="2.8" letter-spacing=".25">LOWER</text>
+    <text x="52" y="53.6" font-size="2.8" letter-spacing=".25">UPPER</text>
+    <text x="33" y="46.8" font-size="1.9" fill="#8e897f" font-weight="700" letter-spacing=".35">ROLL</text>
+    <text x="33.4" y="61" font-size="6.2" font-family="Archivo Black" font-weight="400" fill="#e2363b">INACCURATE</text>
+    <text x="33" y="60.65" font-size="6.2" font-family="Archivo Black" font-weight="400">INACCURATE</text>
+    <text x="33" y="65.3" font-size="2.5" letter-spacing="1.25">DRIVE</text>
+    <text x="17" y="117.6" font-size="2.7" letter-spacing=".25">BYPASS</text>
+    <text x="49" y="117.6" font-size="2.7" letter-spacing=".25">HOLD</text>
+  </g>
+  <g id="chart" stroke="#ece6d8" fill="none">
+    <circle cx="33" cy="80" r="2.75" stroke-width=".3"/><circle cx="33" cy="80" r="5.5" stroke-width=".3"/>
+    <circle cx="33" cy="80" r="8.25" stroke-width=".3"/><circle cx="33" cy="80" r="11" stroke-width=".3"/>
+    <path d="M20.5 80H45.5M33 67.5V92.5" stroke-width=".22"/>
+    <circle cx="33" cy="80" r=".9" fill="#ece6d8" stroke="none"/>
+    <circle cx="55" cy="72" r="2.6" stroke-width=".22" stroke-dasharray=".6 .5"/>
+  </g>
+  <g id="shots"></g>
+  <g id="scales" fill="#ece6d8"></g>
+
+  <!-- Roll ring LED -->
+  <g id="roll" transform="translate(33 41)">
+    <circle r="6" fill="url(#gGlow)" class="glow" style="color:#f44"/>
+    <circle r="2.25" fill="none" stroke="#f44" stroke-width=".9" class="ring"/>
+    <circle r="1.35" fill="#111"/>
+  </g>
+
+  <!-- Knobs: id = param -->
+  <g class="knob" id="k-random" data-k="random" tabindex="0" role="slider" aria-label="Random" aria-valuemin="0" aria-valuemax="100">
+    <circle cx="33.9" cy="18.4" r="11.3" fill="#000" opacity=".45"/>
+    <circle cx="33" cy="17" r="11" fill="#7a0f14"/>
+    <circle cx="33" cy="17" r="10.45" fill="none" stroke="#b81920" stroke-width="1.1" stroke-dasharray=".45 .35"/>
+    <circle class="cap" cx="33" cy="17" r="8.2" fill="url(#gRed)"/>
+    <g class="rot"><line x1="33" y1="15.4" x2="33" y2="9.5" stroke="#fff" stroke-width=".65" stroke-linecap="round"/></g>
+  </g>
+  <g class="knob" id="k-lower" data-k="lower" tabindex="0" role="slider" aria-label="Lower" aria-valuemin="0" aria-valuemax="100">
+    <circle cx="14.8" cy="42.2" r="7.8" fill="#000" opacity=".45"/>
+    <circle cx="14" cy="41" r="7.5" fill="#55595f"/>
+    <circle cx="14" cy="41" r="7" fill="none" stroke="#9a9ea5" stroke-width="1" stroke-dasharray=".45 .35"/>
+    <circle class="cap" cx="14" cy="41" r="5.6" fill="url(#gAlu)"/>
+    <g class="rot"><line x1="14" y1="39.9" x2="14" y2="36" stroke="#111" stroke-width=".6" stroke-linecap="round"/></g>
+  </g>
+  <g class="knob" id="k-upper" data-k="upper" tabindex="0" role="slider" aria-label="Upper" aria-valuemin="0" aria-valuemax="100">
+    <circle cx="52.8" cy="42.2" r="7.8" fill="#000" opacity=".45"/>
+    <circle cx="52" cy="41" r="7.5" fill="#55595f"/>
+    <circle cx="52" cy="41" r="7" fill="none" stroke="#9a9ea5" stroke-width="1" stroke-dasharray=".45 .35"/>
+    <circle class="cap" cx="52" cy="41" r="5.6" fill="url(#gAlu)"/>
+    <g class="rot"><line x1="52" y1="39.9" x2="52" y2="36" stroke="#111" stroke-width=".6" stroke-linecap="round"/></g>
+  </g>
+
+  <!-- LEDs -->
+  <g id="led-bypass" transform="translate(17 94)" style="color:#ff3b3b">
+    <circle r="5" fill="url(#gGlow)" class="glow"/>
+    <circle r="1.9" fill="#9a9ea5"/><circle r="1.45" fill="#ff3b3b" class="lens"/><circle cx="-.45" cy="-.5" r=".45" fill="#fff" opacity=".8"/>
+  </g>
+  <g id="led-hold" transform="translate(49 94)" style="color:#3b7bff">
+    <circle r="5" fill="url(#gGlow)" class="glow"/>
+    <circle r="1.9" fill="#9a9ea5"/><circle r="1.45" fill="#3b7bff" class="lens"/><circle cx="-.45" cy="-.5" r=".45" fill="#fff" opacity=".8"/>
+  </g>
+
+  <!-- Footswitches -->
+  <g class="fs" id="fs-bypass" tabindex="0" role="switch" aria-label="Bypass footswitch">
+    <circle cx="17.8" cy="107.3" r="7.6" fill="#000" opacity=".4"/>
+    <polygon class="nut" points="23.6,109.4 17,113.2 10.4,109.4 10.4,101.8 17,98 23.6,101.8" fill="url(#gNutR)"/>
+    <circle cx="17" cy="105.6" r="3.9" fill="#8d9097"/><circle class="cap" cx="17" cy="105.6" r="3.2" fill="url(#gCap)"/>
+  </g>
+  <g class="fs" id="fs-hold" tabindex="0" role="switch" aria-label="Hold footswitch">
+    <circle cx="49.8" cy="107.3" r="7.6" fill="#000" opacity=".4"/>
+    <polygon class="nut" points="55.6,109.4 49,113.2 42.4,109.4 42.4,101.8 49,98 55.6,101.8" fill="url(#gNutB)"/>
+    <circle cx="49" cy="105.6" r="3.9" fill="#8d9097"/><circle class="cap" cx="49" cy="105.6" r="3.2" fill="url(#gCap)"/>
+  </g>
+</svg>
+<p class="pedal-note">Drag a knob up or down. Click a footswitch. Random also sets how easily a note starts a roll. Rolls so far: <b id="rollcount">0</b></p>
+<button class="rollbtn" id="rollnow" type="button">Roll now</button>
+</section>
+
+<style>
+.rig{display:grid;gap:18px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:18px 20px}
+.card h2{font-size:18px;margin-bottom:12px;display:flex;justify-content:space-between;gap:12px;align-items:center}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.row+.row{margin-top:12px}
+select,.btn,label.file{min-height:44px;border-radius:10px;border:1px solid var(--line);background:#111114;padding:8px 12px;font-size:16px}
+select{flex:1 1 200px}
+.btn{cursor:pointer;background:#222226}
+.btn.primary{background:var(--red);border-color:var(--red);color:#fff;font-weight:700;min-width:120px}
+.btn:hover{border-color:var(--mute)}
+label.file{cursor:pointer;display:inline-flex;align-items:center;color:var(--mute)}
+label.file input{position:absolute;width:1px;height:1px;opacity:0}
+label.file:focus-within{outline:2px solid var(--ink)}
+.slider{display:grid;grid-template-columns:120px minmax(0,1fr) 58px;gap:10px;align-items:center;font-size:15px;color:var(--mute)}
+.slider input{width:100%;accent-color:var(--red);height:28px}
+.slider output{text-align:right;color:var(--ink);font-variant-numeric:tabular-nums}
+.tog{display:inline-flex;align-items:center;gap:8px;font-size:15px;color:var(--mute);cursor:pointer;min-height:44px}
+.tog input{width:20px;height:20px;accent-color:var(--red)}
+.msg{font-size:14px;color:var(--mute);margin:10px 0 0}
+.msg.err{color:#ff8a8d}
+.meters{display:grid;gap:6px;margin-top:12px}
+.meter{height:8px;background:#0b0b0d;border-radius:4px;overflow:hidden}
+.btn:disabled{opacity:.45;cursor:default}
+.dot{display:inline-block;width:10px;height:10px;border-radius:50%;background:var(--red);margin-right:8px;vertical-align:0}
+#rec.on{border-color:var(--red);color:#ffb3b5}
+#rec.on .dot{animation:bl 1s steps(2) infinite}
+@keyframes bl{50%{opacity:.2}}
+.rectime{font-variant-numeric:tabular-nums;color:var(--mute);min-width:44px}
+.livebox{margin-top:12px;padding:12px;border:1px solid var(--line);border-radius:10px;background:#131316}
+.livebox[hidden]{display:none}
+select.narrow{flex:0 1 150px}
+.meter i{display:block;height:100%;width:0;background:linear-gradient(90deg,#3fb07a,#e8c547 70%,var(--red));transition:width .05s linear}
+</style>
+<section class="rig" aria-label="Rig">
+  <div class="card">
+    <h2>Guitar in</h2>
+    <div class="row">
+      <select id="di" aria-label="DI loop"></select>
+      <button class="btn primary" id="play" type="button">Play</button>
+    </div>
+    <div class="row">
+      <label class="file">Load your own DI recording<input type="file" id="difile" accept="audio/*"></label>
+      <button class="btn" id="live" type="button">Use my guitar</button>
+    </div>
+    <div id="livebox" class="livebox" hidden>
+      <div class="row"><select id="indev" aria-label="Audio interface"></select><select id="inch" aria-label="Input channel" class="narrow"></select></div>
+      <div class="row"><select id="outdev" aria-label="Output device"></select></div>
+      <div class="meters"><div class="meter" title="Guitar input level"><i id="mIn"></i></div></div>
+      <p class="msg" id="latmsg"></p>
+    </div>
+    <div class="row slider" style="margin-top:12px"><span>Input level</span><input type="range" id="ingain" min="-12" max="12" step="0.5" value="0"><output id="ingain-o">0 dB</output></div>
+    <p class="msg" id="srcmsg">DI loops are clean guitar recordings from the open-source NAM web library.</p>
+  </div>
+
+  <div class="card">
+    <h2>Amp and cab <span class="row" style="gap:16px"><label class="tog"><input type="checkbox" id="ampon" checked>Amp</label><label class="tog"><input type="checkbox" id="cabon" checked>Cab</label></span></h2>
+    <div class="row">
+      <select id="model" aria-label="Amp model"></select>
+      <label class="file">Load .nam<input type="file" id="namfile" accept=".nam,application/json"></label>
+    </div>
+    <div class="row">
+      <select id="ir" aria-label="Cabinet impulse response"></select>
+      <label class="file">Load IR<input type="file" id="irfile" accept=".wav,audio/wav"></label>
+    </div>
+    <div class="row slider" style="margin-top:12px"><span>Amp gain</span><input type="range" id="ampgain" min="-12" max="18" step="0.5" value="0"><output id="ampgain-o">0 dB</output></div>
+    <div class="row"><label class="tog"><input type="checkbox" id="light">Light mode (smaller model, less CPU)</label></div>
+    <p class="msg" id="ampmsg">The pedal is stereo, so the rig runs two copies of the amp: one for L, one for R.</p>
+  </div>
+
+  <div class="card">
+    <h2>Output</h2>
+    <div class="row slider"><span>Volume</span><input type="range" id="vol" min="-30" max="6" step="0.5" value="-6"><output id="vol-o">-6 dB</output></div>
+    <div class="meters" aria-hidden="true"><div class="meter"><i id="mL"></i></div><div class="meter"><i id="mR"></i></div></div>
+  </div>
+
+  <div class="card">
+    <h2>Save and record</h2>
+    <div class="row">
+      <button class="btn" id="psave" type="button">Save preset</button>
+      <label class="file">Load preset<input type="file" id="pload" accept=".json,application/json"></label>
+      <button class="btn" id="pcopy" type="button">Copy preset</button>
+    </div>
+    <div class="row">
+      <button class="btn" id="rec" type="button"><span class="dot"></span>Record</button>
+      <span id="rectime" class="rectime">0:00</span>
+      <button class="btn" id="mp3" type="button" disabled>Save MP3</button>
+    </div>
+    <p class="msg" id="savemsg">A preset keeps the knobs, footswitches, stage tuning and rig. Recording captures what you hear, after the pedal, amp and cab.</p>
+  </div>
+
+<style>
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{border:1px solid var(--line);border-radius:999px;padding:8px 14px;min-height:40px;background:#111114;cursor:pointer;font-size:15px;color:var(--mute);display:inline-flex;align-items:center;gap:8px}
+.btn.small{min-height:36px;padding:4px 12px;font-size:14px;font-weight:500}
+.stages{display:grid;gap:4px}
+.st{display:grid;grid-template-columns:minmax(0,210px) minmax(0,1fr) 46px;gap:12px;align-items:center}
+.st input{width:100%;accent-color:var(--red);height:32px}
+.st input:disabled{opacity:.35}
+.st output{text-align:right;font-size:14px;color:var(--mute);font-variant-numeric:tabular-nums}
+@media(max-width:520px){.st{grid-template-columns:minmax(0,1fr) 46px}.st .chip{grid-column:1/-1}}
+.chip i{width:9px;height:9px;border-radius:50%;background:#444}
+.chip[aria-pressed=true]{color:var(--ink);border-color:#4a4a52}
+.chip[aria-pressed=true] i{background:var(--red)}
+.readout{display:grid;gap:2px;margin-top:4px}
+.rd{display:grid;grid-template-columns:118px minmax(0,1fr);gap:12px;padding:9px 0;border-top:1px solid var(--line);align-items:center;font-size:15px}
+.rd:first-child{border-top:0}
+.rd b{font-weight:700;color:var(--mute);font-size:14px}
+.rd .val{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center}
+.bar{flex:1 1 120px;height:6px;background:#0b0b0d;border-radius:3px;position:relative;overflow:hidden;max-width:220px}
+.bar i{position:absolute;top:0;bottom:0;background:var(--red);border-radius:3px;transition:all .12s}
+.tag{border-radius:6px;padding:2px 8px;background:#2a1517;color:#ffb3b5;font-size:13px;font-weight:700}
+.tag.off{background:#1d1d21;color:#6d6a64;font-weight:500}
+.flash{animation:fl .35s ease-out}
+@keyframes fl{from{background:rgba(226,54,59,.18)}to{background:transparent}}
+</style>
+  <div class="card">
+    <h2>What it rolls <button class="btn small" id="tunereset" type="button">Default tuning</button></h2>
+    <div class="stages" id="chips"></div>
+    <p class="msg">The switch turns a stage on or off. The slider sets how far that stage can move on each roll. For a chance event (cut, synth, pitch, octave, false mono), it also sets how often it happens.</p>
+  </div>
+
+  <div class="card" id="lastcard">
+    <h2>Last roll <span id="notename" style="color:var(--mute);font-weight:500;font-size:15px">no note yet</span></h2>
+    <div class="readout" id="readout"></div>
+  </div>
+  <p class="msg" style="text-align:center">Amp engine: Neural Amp Modeler by Steven Atkinson, compiled to WebAssembly by TONE3000 (MIT). Models, IRs and DI loops from the TONE3000 open library.</p>
+</section>
+</main>
+
+<script src="lame.min.js"></script>
+<script type="module">
+import { NamEngine, IrNode, Chain, LiveInput, OutputRouter } from './nam/index.js';
+{
+const $ = id => document.getElementById(id);
+const DI = [['pluck','Pluck'],['mayer','Mayer (clean lead)'],['cream','Cream'],['hotrod','Hotrod'],['power','Power chords'],['jazz-hop','Jazz Hop'],['smooth','Smooth'],['hammer-lead','Hammer Lead']];
+const MODELS = [['jcm','Marshall JCM800'],['deluxe-a2','Fender Deluxe Reverb'],['ac10','Vox AC10'],['dumble','Dumble Overdrive Special'],['5153','Boosted EVH 5153'],['jc','Roland JC-120']];
+const IRS = [['celestion','Celestion G12 Vintage'],['mesa','Mesa 4x12 OS'],['eminence','Eminence Governor'],['spring','Fender spring reverb']];
+const STAGES = [['stereo','Stereo position'],['mono','Stereo or false mono'],['drive','Drive amount'],['filter','High-pass / low-pass'],['eq','EQ bump'],['cut','Chance to cut out'],['synth','Synth blend'],['pitch','Pitch shift'],['octave','Octave'],['mod','Modulation']];
+
+$('di').innerHTML = DI.map(([v,n]) => `<option value="${v}">${n}</option>`).join('');
+$('model').innerHTML = MODELS.map(([v,n]) => `<option value="${v}">${n}</option>`).join('');
+$('ir').innerHTML = IRS.map(([v,n]) => `<option value="${v}">${n}</option>`).join('');
+
+// ---------- pedal artwork ----------
+{
+  let seed = 11; const r = () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+  const keep = [[4,62,4,36],[4,26,32,56],[40,62,32,56],[25,41,35,49],[3,63,52,69],[2,64,89,121],[46,63,66,80],[16,32,90,96]];
+  let s = '';
+  for (let n = 0; n < 34;) {
+    const x = 5 + r() * 56, y = 36 + r() * 55;
+    if (Math.hypot(x - 33, y - 80) < 5 || keep.some(([a,b,c,d]) => x >= a && x <= b && y >= c && y <= d)) continue;
+    s += `<circle cx="${x.toFixed(2)}" cy="${y.toFixed(2)}" r=".72" fill="#e2363b"/>`; n++;
+  }
+  for (let i = 0; i < 7; i++) { const a = r() * 6.28, d = r() * 1.4; s += `<circle cx="${(55 + Math.cos(a) * d).toFixed(2)}" cy="${(72 + Math.sin(a) * d).toFixed(2)}" r=".56" fill="#ece6d8"/>`; }
+  $('shots').innerHTML = s;
+  let sc = '';
+  [[33,17,13.4],[14,41,9.6],[52,41,9.6]].forEach(([cx,cy,rr]) => {
+    for (let a = -150; a <= 150; a += 30) { const t = (a - 90) * Math.PI / 180, end = Math.abs(a) === 150;
+      sc += `<circle cx="${(cx + Math.cos(t) * rr).toFixed(2)}" cy="${(cy + Math.sin(t) * rr).toFixed(2)}" r="${end ? .42 : .3}" opacity="${end ? .9 : .45}"/>`; }
+  });
+  $('scales').innerHTML = sc;
+}
+
+// ---------- state ----------
+const SENS = { stereo: 1, mono: 1, drive: 0.9, filter: 0.66, eq: 0.86, cut: 0.6, synth: 0.6, pitch: 0.6, octave: 0.7, mod: 0.8 };
+const state = { knobs: { random: 0.55, lower: 0.2, upper: 0.8 }, on: true, hold: false, enable: Object.fromEntries(STAGES.map(([k]) => [k, true])), sens: { ...SENS } };
+try { const saved = JSON.parse(localStorage.getItem('id-sim') || 'null'); if (saved) { Object.assign(state.knobs, saved.knobs || {}); Object.assign(state.enable, saved.enable || {}); Object.assign(state.sens, saved.sens || {}); } } catch (e) {}
+const save = () => { try { localStorage.setItem('id-sim', JSON.stringify({ knobs: state.knobs, enable: state.enable, sens: state.sens })); } catch (e) {} };
+
+let ctx, pedal, inGain, master, chainL, chainR, ampL, ampR, cabL, cabR, srcNode, live, anaL, anaR, buffers = {}, playing = false;
+const send = m => pedal && pedal.port.postMessage(m);
+
+// ---------- knobs ----------
+const knobCenters = { random: [33,17], lower: [14,41], upper: [52,41] };
+function drawKnob(k) {
+  const v = state.knobs[k], ang = -150 + v * 300, [cx, cy] = knobCenters[k];
+  const g = document.querySelector(`#k-${k}`);
+  g.querySelector('.rot').setAttribute('transform', `rotate(${ang} ${cx} ${cy})`);
+  g.setAttribute('aria-valuenow', Math.round(v * 100));
+}
+Object.keys(knobCenters).forEach(drawKnob);
+document.querySelectorAll('#pedal .knob').forEach(g => {
+  const k = g.dataset.k;
+  let start = null;
+  g.addEventListener('pointerdown', e => { start = { y: e.clientY, v: state.knobs[k] }; g.setPointerCapture(e.pointerId); e.preventDefault(); });
+  g.addEventListener('pointermove', e => {
+    if (!start) return;
+    state.knobs[k] = Math.min(1, Math.max(0, start.v + (start.y - e.clientY) / 220));
+    drawKnob(k); send({ knobs: state.knobs });
+  });
+  const end = () => { if (start) { start = null; save(); } };
+  g.addEventListener('pointerup', end); g.addEventListener('pointercancel', end);
+  g.addEventListener('keydown', e => {
+    const d = { ArrowUp: .02, ArrowRight: .02, ArrowDown: -.02, ArrowLeft: -.02 }[e.key];
+    if (d === undefined) return;
+    e.preventDefault(); state.knobs[k] = Math.min(1, Math.max(0, state.knobs[k] + d)); drawKnob(k); send({ knobs: state.knobs }); save();
+  });
+});
+
+// ---------- footswitches + LEDs ----------
+function drawLeds() {
+  const set = (id, on) => { const g = $(id); g.querySelector('.glow').style.opacity = on ? 1 : 0; g.querySelector('.lens').style.opacity = on ? 1 : .35; };
+  set('led-bypass', state.on); set('led-hold', state.hold);
+  $('fs-bypass').setAttribute('aria-checked', state.on); $('fs-hold').setAttribute('aria-checked', state.hold);
+}
+drawLeds();
+const press = (id, fn) => { const g = $(id);
+  const go = () => { fn(); drawLeds(); g.style.transform = 'translateY(.4px)'; setTimeout(() => (g.style.transform = ''), 120); };
+  g.addEventListener('click', go);
+  g.addEventListener('keydown', e => { if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); go(); } });
+};
+press('fs-bypass', () => { state.on = !state.on; send({ on: state.on }); });
+press('fs-hold', () => { state.hold = !state.hold; send({ hold: state.hold }); });
+$('rollnow').addEventListener('click', () => send({ rollNow: true }));
+
+// ---------- stage chips ----------
+$('chips').innerHTML = STAGES.map(([k,n]) => `<div class="st"><button type="button" class="chip" data-k="${k}" aria-pressed="${state.enable[k]}"><i></i>${n}</button><input type="range" min="0" max="100" step="1" data-k="${k}" aria-label="How far: ${n}"><output data-k="${k}"></output></div>`).join('');
+function drawStages() {
+  document.querySelectorAll('#chips .st').forEach(row => {
+    const k = row.querySelector('.chip').dataset.k, sl = row.querySelector('input');
+    row.querySelector('.chip').setAttribute('aria-pressed', state.enable[k]);
+    sl.value = Math.round(state.sens[k] * 100); sl.disabled = !state.enable[k];
+    row.querySelector('output').textContent = sl.value + '%';
+  });
+}
+drawStages();
+$('chips').addEventListener('click', e => {
+  const b = e.target.closest('.chip'); if (!b) return;
+  const k = b.dataset.k; state.enable[k] = !state.enable[k];
+  drawStages(); send({ enable: state.enable }); save();
+});
+$('chips').addEventListener('input', e => {
+  const sl = e.target.closest('input[type=range]'); if (!sl) return;
+  state.sens[sl.dataset.k] = +sl.value / 100;
+  sl.nextElementSibling.textContent = sl.value + '%';
+  send({ sens: state.sens });
+});
+$('chips').addEventListener('change', save);
+$('tunereset').addEventListener('click', () => { state.sens = { ...SENS }; drawStages(); send({ sens: state.sens }); save(); });
+
+// ---------- readout ----------
+const NOTES = ['C','C#','D','D#','E','F','F#','G','G#','A','A#','B'];
+const noteName = f => { if (!f) return ''; const m = Math.round(12 * Math.log2(f / 440) + 69); return NOTES[(m % 12 + 12) % 12] + (Math.floor(m / 12) - 1); };
+const hz = f => f >= 1000 ? (f / 1000).toFixed(1) + ' kHz' : Math.round(f) + ' Hz';
+const logPos = f => Math.log2(f / 20) / Math.log2(20000 / 20) * 100;
+const off = t => `<span class="tag off">${t}</span>`;
+const on = t => `<span class="tag">${t}</span>`;
+function bar(a, b) { return `<span class="bar"><i style="left:${a}%;width:${Math.max(1.5, b - a)}%"></i></span>`; }
+function showRoll(r) {
+  const v = r.values;
+  $('rollcount').textContent = r.roll;
+  $('notename').textContent = r.roll ? `note ${noteName(v.note)} · ${Math.round(v.note)} Hz` : 'no note yet';
+  const ring = $('roll'); const col = `hsl(${Math.round(r.hue * 360)} 95% 58%)`;
+  ring.querySelector('.ring').setAttribute('stroke', col); ring.querySelector('.glow').style.color = col;
+  const m = v.mod;
+  const rows = [
+    ['Drive', v.drive == null ? off('off') : `<span>+${v.drive.toFixed(0)} dB</span>${bar(0, v.drive / 42 * 100)}`],
+    ['Filter', `<span>HP ${hz(v.hp)} · LP ${hz(v.lp)}</span>${bar(logPos(v.hp), logPos(v.lp))}`],
+    ['EQ bump', Math.abs(v.eqG) < .05 ? off('flat') : `<span>${v.eqG > 0 ? '+' : ''}${v.eqG.toFixed(1)} dB at ${hz(v.eqF)}</span>${bar(logPos(v.eqF) - 1, logPos(v.eqF) + 1)}`],
+    ['Stereo', v.mono ? on('False mono') : `<span>Pan ${v.pan === 0 ? 'centre' : (v.pan < 0 ? 'L ' : 'R ') + Math.round(Math.abs(v.pan) * 100) + '%'} · width ${v.width.toFixed(1)} ms</span>${bar(50 + Math.min(0, v.pan) * 50, 50 + Math.max(0, v.pan) * 50)}`],
+    ['Modulation', !m ? off('off') : `${on(m.type[0].toUpperCase() + m.type.slice(1) + (m.type === 'phaser' ? ' ' + m.stages + '-stage' : ''))}<span>${m.rate.toFixed(2)} Hz · depth ${Math.round(m.depth * 100)}% · mix ${Math.round(m.mix * 100)}%${m.fb ? ' · feedback ' + Math.round(m.fb * 100) + '%' : ''}</span>`],
+    ['Events', [v.cut ? on('Cut out') : off('Cut'), v.synth ? on('Synth ' + v.synth) : off('Synth'), v.pitch ? on('Pitch ' + (v.pitch > 0 ? '+' : '') + v.pitch + ' st') : off('Pitch'), v.octave ? on('Octave ' + v.octave) : off('Octave')].join(' ')]
+  ];
+  $('readout').innerHTML = rows.map(([k, h]) => `<div class="rd"><b>${k}</b><div class="val">${h}</div></div>`).join('');
+  $('lastcard').classList.remove('flash'); void $('lastcard').offsetWidth; $('lastcard').classList.add('flash');
+}
+showRoll({ roll: 0, hue: 0, values: { drive: 22, hp: 120, lp: 6000, eqF: 800, eqG: 0, pan: 0, width: 0, mono: false, cut: false, synth: null, pitch: null, octave: null, mod: { type: 'chorus', rate: .8, depth: .5, mix: .5, fb: 0, stages: 4 }, note: 0 } });
+
+// ---------- audio ----------
+const msg = (id, t, err) => { const p = $(id); p.textContent = t; p.classList.toggle('err', !!err); };
+const db = v => Math.pow(10, v / 20);
+
+async function boot() {
+  if (ctx) return true;
+  try {
+    ctx = new AudioContext({ sampleRate: 48000, latencyHint: 'interactive' });
+    await ctx.audioWorklet.addModule('pedal-worklet.js');
+    pedal = new AudioWorkletNode(ctx, 'inaccurate-drive', { numberOfInputs: 1, numberOfOutputs: 1, outputChannelCount: [2], channelCount: 1, channelCountMode: 'explicit' });
+    pedal.port.onmessage = e => e.data.values && showRoll(e.data);
+    send({ knobs: state.knobs, enable: state.enable, sens: state.sens, on: state.on, hold: state.hold });
+    inGain = ctx.createGain(); inGain.gain.value = db(+$('ingain').value); inGain.connect(pedal);
+    const split = ctx.createChannelSplitter(2); pedal.connect(split);
+    const engine = await NamEngine.attach(ctx, { assetBaseUrl: new URL('nam/', location.href) });
+    ampL = await engine.createNode(); ampR = await engine.createNode();
+    cabL = new IrNode(ctx); cabR = new IrNode(ctx);
+    chainL = new Chain(ctx, [ampL, cabL]); chainR = new Chain(ctx, [ampR, cabR]);
+    split.connect(chainL.input, 0); split.connect(chainR.input, 1);
+    const merge = ctx.createChannelMerger(2);
+    chainL.output.connect(merge, 0, 0); chainR.output.connect(merge, 0, 1);
+    master = ctx.createGain(); master.gain.value = db(+$('vol').value);
+    merge.connect(master); master.connect(ctx.destination);
+    const ms = ctx.createChannelSplitter(2); master.connect(ms);
+    anaL = ctx.createAnalyser(); anaR = ctx.createAnalyser(); anaL.fftSize = anaR.fftSize = 1024;
+    ms.connect(anaL, 0); ms.connect(anaR, 1);
+    meter();
+    setAmpGain();
+    await Promise.all([loadModel(), loadIr()]);
+    return true;
+  } catch (e) {
+    console.error(e);
+    msg('ampmsg', 'The audio engine could not start in this browser: ' + (e.message || e), true);
+    return false;
+  }
+}
+
+async function loadModel(text, name) {
+  try {
+    msg('ampmsg', 'Loading amp model…');
+    if (!text) { const r = await fetch(`models/${$('model').value}.nam`); text = await r.text(); }
+    const opts = $('light').checked ? { slimSize: 0.3 } : {};
+    await Promise.all([ampL.loadModel(text, opts), ampR.loadModel(text, opts)]);
+    msg('ampmsg', `${name || $('model').selectedOptions[0].textContent} loaded. Two copies run, one for L and one for R.`);
+  } catch (e) { msg('ampmsg', 'This model could not load: ' + (e.message || e), true); }
+}
+async function loadIr(buf) {
+  try {
+    if (!buf) { const r = await fetch(`irs/${$('ir').value}.wav`); buf = await ctx.decodeAudioData(await r.arrayBuffer()); }
+    const mix = $('ir').value === 'spring' && !buf.custom ? 0.35 : 1;
+    cabL.load(buf, { mix }); cabR.load(buf, { mix });
+  } catch (e) { msg('ampmsg', 'This IR could not load: ' + (e.message || e), true); }
+}
+function setStages() {
+  if (!chainL) return;
+  const a = $('ampon').checked, c = $('cabon').checked;
+  chainL.setStages([a && ampL, c && cabL].filter(Boolean)); chainR.setStages([a && ampR, c && cabR].filter(Boolean));
+}
+function setAmpGain() { if (ampL) { const g = db(+$('ampgain').value); ampL.inputGain.value = g; ampR.inputGain.value = g; } }
+
+async function getDi(name) {
+  if (buffers[name]) return buffers[name];
+  msg('srcmsg', 'Loading loop…');
+  const r = await fetch(`di/${name}.mp3`);
+  const b = await ctx.decodeAudioData(await r.arrayBuffer());
+  msg('srcmsg', 'DI loops are clean guitar recordings from the open-source NAM web library.');
+  return (buffers[name] = b);
+}
+function stopSource() { if (srcNode) { try { srcNode.stop(); } catch (e) {} srcNode.disconnect(); srcNode = null; } playing = false; $('play').textContent = 'Play'; }
+async function playBuffer(buf) {
+  stopSource();
+  srcNode = ctx.createBufferSource(); srcNode.buffer = buf; srcNode.loop = true;
+  srcNode.connect(inGain); srcNode.start();
+  playing = true; $('play').textContent = 'Stop';
+}
+
+$('play').addEventListener('click', async () => {
+  if (!(await boot())) return;
+  await ctx.resume();
+  if (playing) return stopSource();
+  try { await playBuffer(buffers.custom && $('di').value === 'custom' ? buffers.custom : await getDi($('di').value)); }
+  catch (e) { msg('srcmsg', 'The loop could not play: ' + (e.message || e), true); }
+});
+$('di').addEventListener('change', async () => { if (playing) { stopSource(); $('play').click(); } });
+$('difile').addEventListener('change', async e => {
+  const f = e.target.files[0]; if (!f) return;
+  if (!(await boot())) return; await ctx.resume();
+  try {
+    buffers.custom = await ctx.decodeAudioData(await f.arrayBuffer());
+    if (!$('di').querySelector('[value=custom]')) $('di').insertAdjacentHTML('afterbegin', '<option value="custom"></option>');
+    const o = $('di').querySelector('[value=custom]'); o.textContent = 'Your file: ' + f.name; $('di').value = 'custom';
+    await playBuffer(buffers.custom);
+    msg('srcmsg', 'Playing your recording. For best results, use a clean DI with no amp or effects on it.');
+  } catch (err) { msg('srcmsg', 'This file could not be read as audio.', true); }
+});
+// ---------- live input ----------
+let router = null;
+const liveCfg = (() => { try { return JSON.parse(localStorage.getItem('id-live') || '{}'); } catch (e) { return {}; } })();
+const saveLive = () => { try { localStorage.setItem('id-live', JSON.stringify(liveCfg)); } catch (e) {} };
+const esc = t => String(t).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+async function fillDevices() {
+  const devs = await navigator.mediaDevices.enumerateDevices();
+  const ins = devs.filter(d => d.kind === 'audioinput'), outs = devs.filter(d => d.kind === 'audiooutput');
+  $('indev').innerHTML = ins.map((d, i) => `<option value="${esc(d.deviceId)}">${esc(d.label || 'Input ' + (i + 1))}</option>`).join('');
+  if (live) $('indev').value = live.deviceId;
+  $('inch').innerHTML = Array.from({ length: live ? live.channelCount : 1 }, (_, i) => `<option value="${i}">Input ${i + 1}</option>`).join('');
+  if (live) $('inch').value = live.channel;
+  const canOut = 'setSinkId' in AudioContext.prototype || 'setSinkId' in HTMLMediaElement.prototype;
+  $('outdev').hidden = !canOut || !outs.length;
+  $('outdev').innerHTML = '<option value="">Output: system default</option>' + outs.filter(d => d.deviceId !== 'default').map(d => `<option value="${esc(d.deviceId)}">Output: ${esc(d.label || 'device')}</option>`).join('');
+  $('outdev').value = liveCfg.out && outs.some(d => d.deviceId === liveCfg.out) ? liveCfg.out : '';
+}
+function showLatency() {
+  const ms = Math.round(((ctx.baseLatency || 0) + (ctx.outputLatency || 0)) * 1000);
+  msg('latmsg', `Using ${live.channelCount}-channel input. Browser audio latency is about ${ms || '?'} ms, plus your interface. Use headphones or monitors, not laptop speakers.`);
+}
+async function openLive(deviceId, channel) {
+  if (live) { live.close(); live = null; }
+  live = await LiveInput.open(ctx, {
+    deviceId: deviceId || undefined, channel: channel || 0,
+    onEnded: () => { live = null; $('livebox').hidden = true; $('live').textContent = 'Use my guitar'; msg('srcmsg', 'The audio interface was disconnected.', true); }
+  });
+  live.output.connect(inGain);
+  liveCfg.dev = live.deviceId; liveCfg.ch = live.channel; saveLive();
+  await fillDevices(); showLatency();
+}
+$('live').addEventListener('click', async () => {
+  if (!(await boot())) return; await ctx.resume();
+  if (live) { live.close(); live = null; $('livebox').hidden = true; $('live').textContent = 'Use my guitar'; msg('srcmsg', 'Live input off.'); return; }
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { msg('srcmsg', 'This browser cannot open an audio interface. Try Chrome or Edge.', true); return; }
+  try {
+    stopSource();
+    await openLive(liveCfg.dev, liveCfg.ch);
+    if (liveCfg.out) { try { await setOut(liveCfg.out); } catch (e) {} }
+    $('live').textContent = 'Stop live input'; $('livebox').hidden = false;
+    msg('srcmsg', 'Live input on. Pick your interface and the input your guitar is plugged into. Set Input level so the meter moves well but does not stay in the red.');
+  } catch (e) {
+    const blocked = framed || (e && (e.name === 'NotAllowedError' || e.name === 'SecurityError'));
+    msg('srcmsg', blocked ? (framed ? 'Live input is blocked on this page. Open the hosted site to play live, or load a DI recording.' : 'Microphone permission was refused. Allow it in the browser address bar, then try again.') : 'The audio interface could not open: ' + ((e && e.message) || e), true);
+  }
+});
+$('indev').addEventListener('change', async () => { try { await openLive($('indev').value, 0); } catch (e) { msg('srcmsg', 'This input could not open.', true); } });
+$('inch').addEventListener('change', () => { if (live) { live.selectChannel(+$('inch').value); liveCfg.ch = +$('inch').value; saveLive(); } });
+async function setOut(id) {
+  if (!router) { master.disconnect(ctx.destination); router = new OutputRouter(ctx, master); }
+  await router.setDevice(id || null);
+}
+$('outdev').addEventListener('change', async () => {
+  try { await setOut($('outdev').value); liveCfg.out = $('outdev').value; saveLive(); showLatency(); }
+  catch (e) { msg('latmsg', 'This output could not be used: ' + ((e && e.message) || e), true); }
+});
+$('model').addEventListener('change', async () => { if (await boot()) loadModel(); });
+$('light').addEventListener('change', async () => { if (await boot()) loadModel(); });
+$('namfile').addEventListener('change', async e => {
+  const f = e.target.files[0]; if (!f || !(await boot())) return;
+  loadModel(await f.text(), f.name);
+});
+$('ir').addEventListener('change', async () => { if (await boot()) loadIr(); });
+$('irfile').addEventListener('change', async e => {
+  const f = e.target.files[0]; if (!f || !(await boot())) return;
+  try { const b = await ctx.decodeAudioData(await f.arrayBuffer()); b.custom = true; loadIr(b); msg('ampmsg', 'IR loaded: ' + f.name); }
+  catch (err) { msg('ampmsg', 'This IR could not be read.', true); }
+});
+['ampon', 'cabon'].forEach(id => $(id).addEventListener('change', setStages));
+const slider = (id, fn) => { const el = $(id), o = $(id + '-o'); const upd = () => { o.textContent = (+el.value > 0 ? '+' : '') + el.value + ' dB'; fn(+el.value); }; el.addEventListener('input', upd); };
+slider('ingain', v => inGain && (inGain.gain.value = db(v)));
+slider('ampgain', () => setAmpGain());
+slider('vol', v => master && (master.gain.value = db(v)));
+
+// ---------- save files ----------
+let dl = null;
+(async () => { try { if (window.claude && claude.use) dl = await claude.use('downloads'); } catch (e) {} })();
+const framed = window.top !== window;
+async function saveFile(name, data) {
+  if (dl) {
+    try { await dl.save({ filename: name, data }); return 'saved'; }
+    catch (e) { return e && e.code === 'declined' ? 'declined' : 'failed: ' + ((e && e.message) || e); }
+  }
+  if (framed) return 'blocked';
+  const url = URL.createObjectURL(data instanceof Blob ? data : new Blob([data]));
+  const a = document.createElement('a'); a.href = url; a.download = name; document.body.append(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 8000);
+  return 'saved';
+}
+const stamp = () => { const d = new Date(), p = n => String(n).padStart(2, '0'); return `${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}`; };
+const report = (r, what) => msg('savemsg', r === 'saved' ? `${what} saved.` : r === 'declined' ? 'Save cancelled.' : r === 'blocked' ? 'Saving files is not available in this view. Use Copy preset, or open the simulator in claude.ai.' : `${what} could not be saved (${r}).`, r !== 'saved' && r !== 'declined');
+
+// ---------- presets ----------
+const RIG = { selects: ['di', 'model', 'ir'], checks: ['ampon', 'cabon', 'light'], sliders: ['ingain', 'ampgain', 'vol'] };
+function getPreset() {
+  const rig = {};
+  RIG.selects.forEach(id => rig[id] = $(id).value);
+  RIG.checks.forEach(id => rig[id] = $(id).checked);
+  RIG.sliders.forEach(id => rig[id] = +$(id).value);
+  return { app: 'inaccurate-drive', version: 2, knobs: { ...state.knobs }, bypassOn: state.on, hold: state.hold, enable: { ...state.enable }, sens: { ...state.sens }, rig };
+}
+async function applyPreset(p) {
+  if (!p || p.app !== 'inaccurate-drive') throw new Error('not an Inaccurate Drive preset');
+  ['random', 'lower', 'upper'].forEach(k => { const v = +(p.knobs || {})[k]; if (isFinite(v)) state.knobs[k] = Math.min(1, Math.max(0, v)); drawKnob(k); });
+  if ('bypassOn' in p) state.on = !!p.bypassOn;
+  if ('hold' in p) state.hold = !!p.hold;
+  drawLeds();
+  STAGES.forEach(([k]) => {
+    if (p.enable && k in p.enable) state.enable[k] = !!p.enable[k];
+    const v = p.sens ? +p.sens[k] : NaN; state.sens[k] = isFinite(v) ? Math.min(1, Math.max(0, v)) : SENS[k];
+  });
+  drawStages();
+  send({ knobs: state.knobs, enable: state.enable, sens: state.sens, on: state.on, hold: state.hold });
+  const r = p.rig || {};
+  let reloadModel = false, reloadIr = false;
+  RIG.selects.forEach(id => { if (r[id] != null && $(id).querySelector(`option[value="${CSS.escape(String(r[id]))}"]`) && $(id).value !== r[id]) { $(id).value = r[id]; if (id === 'model') reloadModel = true; if (id === 'ir') reloadIr = true; } });
+  RIG.checks.forEach(id => { if (id in r && $(id).checked !== !!r[id]) { $(id).checked = !!r[id]; if (id === 'light') reloadModel = true; } });
+  RIG.sliders.forEach(id => { if (isFinite(+r[id])) { $(id).value = r[id]; $(id).dispatchEvent(new Event('input')); } });
+  setStages();
+  if (ctx) { if (reloadModel) loadModel(); if (reloadIr) loadIr(); }
+  save();
+}
+$('psave').addEventListener('click', async () => report(await saveFile(`inaccurate-drive-preset-${stamp()}.json`, JSON.stringify(getPreset(), null, 2)), 'Preset'));
+$('pcopy').addEventListener('click', async () => {
+  try { await navigator.clipboard.writeText(JSON.stringify(getPreset(), null, 2)); msg('savemsg', 'Preset copied. Paste it into a .json file to keep it.'); }
+  catch (e) { msg('savemsg', 'Copy was blocked by the browser.', true); }
+});
+$('pload').addEventListener('change', async e => {
+  const f = e.target.files[0]; if (!f) return;
+  try { await applyPreset(JSON.parse(await f.text())); msg('savemsg', 'Preset loaded: ' + f.name); }
+  catch (err) { msg('savemsg', 'This file is not a preset for this pedal.', true); }
+  e.target.value = '';
+});
+
+// ---------- recorder ----------
+let recNode = null, recOn = false, recL = [], recR = [], recLen = 0, recStart = 0, recTimer = 0, lastMp3 = null;
+const MAX_SEC = 600;
+const fmt = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
+async function ensureRec() {
+  if (recNode) return;
+  recNode = new AudioWorkletNode(ctx, 'rec-tap', { numberOfInputs: 1, numberOfOutputs: 1, outputChannelCount: [1], channelCount: 2, channelCountMode: 'explicit' });
+  recNode.port.onmessage = e => {
+    recL.push(e.data.l); recR.push(e.data.r); recLen += e.data.l.length;
+    if (recLen > MAX_SEC * ctx.sampleRate && recOn) stopRec('The recording stopped at 10 minutes.');
+  };
+  master.connect(recNode);
+  const sink = ctx.createGain(); sink.gain.value = 0; recNode.connect(sink); sink.connect(ctx.destination);
+}
+function stopRec(note) {
+  recOn = false; recNode.port.postMessage({ rec: false }); clearInterval(recTimer);
+  $('rec').classList.remove('on'); $('rec').lastChild.textContent = 'Record';
+  setTimeout(() => {
+    if (!recLen) { msg('savemsg', 'Nothing was recorded. Play a loop first.', true); return; }
+    lastMp3 = null; $('mp3').disabled = false;
+    msg('savemsg', (note ? note + ' ' : '') + `Recorded ${fmt(recLen / ctx.sampleRate)}. Press Save MP3 to keep it.`);
+  }, 150);
+}
+$('rec').addEventListener('click', async () => {
+  if (!(await boot())) return; await ctx.resume();
+  await ensureRec();
+  if (recOn) return stopRec();
+  recL = []; recR = []; recLen = 0; lastMp3 = null; $('mp3').disabled = true;
+  recOn = true; recNode.port.postMessage({ rec: true }); recStart = performance.now();
+  $('rec').classList.add('on'); $('rec').lastChild.textContent = 'Stop';
+  $('rectime').textContent = '0:00';
+  recTimer = setInterval(() => ($('rectime').textContent = fmt((performance.now() - recStart) / 1000)), 250);
+  msg('savemsg', playing || live ? 'Recording…' : 'Recording. Press Play to hear something.');
+});
+function encodeMp3() {
+  const enc = new lamejs.Mp3Encoder(2, ctx.sampleRate, 192), out = [], B = 1152;
+  const toI16 = (src, dst) => { for (let i = 0; i < src.length; i++) { const v = Math.max(-1, Math.min(1, src[i])); dst[i] = v < 0 ? v * 32768 : v * 32767; } };
+  for (let c = 0; c < recL.length; c++) {
+    const l = new Int16Array(recL[c].length), r = new Int16Array(recR[c].length);
+    toI16(recL[c], l); toI16(recR[c], r);
+    for (let i = 0; i < l.length; i += B) { const b = enc.encodeBuffer(l.subarray(i, i + B), r.subarray(i, i + B)); if (b.length) out.push(new Uint8Array(b)); }
+  }
+  const end = enc.flush(); if (end.length) out.push(new Uint8Array(end));
+  return new Blob(out, { type: 'audio/mpeg' });
+}
+$('mp3').addEventListener('click', async () => {
+  if (!recLen) return;
+  try {
+    if (!lastMp3) { msg('savemsg', 'Encoding MP3…'); await new Promise(r => setTimeout(r, 30)); lastMp3 = encodeMp3(); }
+    report(await saveFile(`inaccurate-drive-${$('di').value}-${stamp()}.mp3`, lastMp3), 'Recording');
+  } catch (e) { msg('savemsg', 'The MP3 could not be made: ' + (e.message || e), true); }
+});
+
+function meter() {
+  const a = new Float32Array(1024);
+  const lvl = an => { an.getFloatTimeDomainData(a); let p = 0; for (const x of a) p = Math.max(p, Math.abs(x)); return Math.max(0, Math.min(100, (20 * Math.log10(p + 1e-6) + 48) / 48 * 100)); };
+  const tick = () => {
+    $('mL').style.width = lvl(anaL) + '%'; $('mR').style.width = lvl(anaR) + '%';
+    if (live && live.meters[live.channel]) $('mIn').style.width = lvl(live.meters[live.channel]) + '%';
+    requestAnimationFrame(tick);
+  };
+  tick();
+}
+}
+</script>
+</body>
+</html>
