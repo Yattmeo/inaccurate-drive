@@ -60,16 +60,17 @@ class InaccurateDrive extends AudioWorkletProcessor {
     const sr = this.sr = sampleRate;
     this.knobs = { random: 0.55, lower: 0.2, upper: 0.8 };
     this.on = true; this.hold = false;
-    this.sens = { stereo: 1, mono: 1, drive: 0.9, filter: 0.66, eq: 0.86, cut: 0.6, synth: 0.6, pitch: 0.6, octave: 0.7, mod: 0.8 };
-    this.enable = { stereo: true, mono: true, drive: true, filter: true, eq: true, cut: true, synth: true, pitch: true, octave: true, mod: true };
+    this.clipAllow = { boost: true, od: true, dist: true, fuzz: true };
+    this.sens = { clip: 0.5, stereo: 1, mono: 1, drive: 0.9, filter: 0.66, eq: 0.86, cut: 0.6, synth: 0.6, pitch: 0.6, octave: 0.7, mod: 0.8 };
+    this.enable = { clip: true, stereo: true, mono: true, drive: true, filter: true, eq: true, cut: true, synth: true, pitch: true, octave: true, mod: true };
     this.w = {}; PARAMS.forEach(k => (this.w[k] = 0.5));
-    this.ev = { mono: false, cut: false, synth: false, pitch: false, octave: false, octUp: true, wave: 0, synthOct: 0, mod: 'chorus', semis: 5, stages: 4 };
+    this.ev = { mono: false, cut: false, synth: false, pitch: false, octave: false, octUp: true, wave: 0, synthOct: 0, mod: 'chorus', semis: 5, stages: 4, clip: 'od' };
     this.rolls = 0;
 
     // smoothed targets
     this.t = {}; this.s = {};
     const init = { g: 4, pan: 0, haas: 0, hp: 80, lp: 8000, eqF: 800, eqG: 0, eqQ: 1, cut: 1, pitchMix: 0, octMix: 0, synthMix: 0,
-      modMix: 0.3, modRate: 0.8, modDepth: 0.5, modFb: 0, mono: 0, wet: 1 };
+      modMix: 0.3, modRate: 0.8, modDepth: 0.5, modFb: 0, mono: 0, wet: 1, wClean: 0, wBoost: 0, wOd: 1, wDist: 0, wFuzz: 0, gb: 1 };
     for (const k in init) { this.t[k] = init[k]; this.s[k] = init[k]; }
     this.kFast = 1 - Math.exp(-1 / (0.004 * sr)); // ~4 ms glide
     this.kSlow = 1 - Math.exp(-1 / (0.03 * sr));  // ~30 ms glide for filters
@@ -80,6 +81,7 @@ class InaccurateDrive extends AudioWorkletProcessor {
     this.apL = new Float32Array(12); this.apR = new Float32Array(12); this.phFbL = 0; this.phFbR = 0;
     this.flFbL = 0; this.flFbR = 0;
     this.haas = new Delay(2048);
+    this.odHp = 0; this.odX1 = 0; this.distLp = 0; this.fzDcX = 0; this.fzDcY = 0;
 
     // analysis
     this.ring = new Float32Array(4096); this.rw = 0;
@@ -93,6 +95,7 @@ class InaccurateDrive extends AudioWorkletProcessor {
       if (m.knobs) Object.assign(this.knobs, m.knobs);
       if (m.enable) Object.assign(this.enable, m.enable);
       if (m.sens) Object.assign(this.sens, m.sens);
+      if (m.clipAllow) Object.assign(this.clipAllow, m.clipAllow);
       if ('on' in m) this.on = m.on;
       if ('hold' in m) this.hold = m.hold;
       if (m.rollNow) this.roll(false, true);
@@ -134,6 +137,8 @@ class InaccurateDrive extends AudioWorkletProcessor {
       ev.semis = r() < 0.5 ? semis : -semis;
       if (r() < Math.max(0.35, amt)) ev.mod = ['chorus', 'phaser', 'flanger'][(r() * 3) | 0];
       ev.stages = r() < 0.5 ? 4 : 6;
+      const allowed = Object.keys(this.clipAllow).filter(k => this.clipAllow[k]);
+      if (allowed.length && r() < amt * sn.clip * 1.2) ev.clip = allowed[(r() * allowed.length) | 0];
       this.rolls++;
     }
     this.apply(true);
@@ -144,6 +149,11 @@ class InaccurateDrive extends AudioWorkletProcessor {
     const e = this.enable, ev = this.ev, t = this.t, v = k => this.v(k), sn = this.sens;
     const driveDb = 4 + v('drive') * 38 * sn.drive;
     t.g = e.drive ? Math.pow(10, driveDb / 20) : 1;
+    const allowed = Object.keys(this.clipAllow).filter(k => this.clipAllow[k]);
+    if (!this.clipAllow[ev.clip]) ev.clip = allowed.length ? allowed[0] : 'od';
+    const ct = !e.drive ? 'clean' : e.clip ? ev.clip : 'od';
+    t.wClean = ct === 'clean' ? 1 : 0; t.wBoost = ct === 'boost' ? 1 : 0; t.wOd = ct === 'od' ? 1 : 0; t.wDist = ct === 'dist' ? 1 : 0; t.wFuzz = ct === 'fuzz' ? 1 : 0;
+    t.gb = Math.pow(10, Math.min(12, driveDb * 0.32) / 20);
     // HP rises from 30 Hz, LP falls from 18 kHz; "how far" sets the span. HP always below LP, 1.5 octaves apart.
     let hp = 30 * Math.pow(2, v('f1') * 6.1 * sn.filter), lp = 18000 / Math.pow(2, v('f2') * 4.5 * sn.filter);
     if (lp / hp < 2.83) { const c = Math.sqrt(hp * lp); hp = Math.max(30, c / 1.68); lp = Math.min(18000, c * 1.68); }
@@ -170,7 +180,7 @@ class InaccurateDrive extends AudioWorkletProcessor {
         roll: this.rolls,
         hue: (this.rolls * 0.61803) % 1,
         values: {
-          drive: e.drive ? driveDb : null, hp: t.hp, lp: t.lp,
+          drive: e.drive ? driveDb : null, clip: ct, boostDb: 20 * Math.log10(t.gb), hp: t.hp, lp: t.lp,
           eqF: t.eqF, eqG: t.eqG, pan: t.pan, width: t.haas / this.sr * 1000,
           mono: !!t.mono, cut: t.cut === 0, synth: t.synthMix > 0 ? ['saw', 'square', 'triangle'][ev.wave] : null,
           pitch: t.pitchMix ? ev.semis : null, octave: t.octMix ? (ev.octUp ? 'up' : 'down') : null,
@@ -233,7 +243,7 @@ class InaccurateDrive extends AudioWorkletProcessor {
       this.env += (this.fast - this.env) * 0.002;
 
       // --- smoothing ---
-      for (const k of ['g', 'pan', 'haas', 'eqG', 'cut', 'pitchMix', 'octMix', 'synthMix', 'modMix', 'modDepth', 'modFb', 'mono', 'modRate']) s[k] += (t[k] - s[k]) * kF;
+      for (const k of ['g', 'gb', 'wClean', 'wBoost', 'wOd', 'wDist', 'wFuzz', 'pan', 'haas', 'eqG', 'cut', 'pitchMix', 'octMix', 'synthMix', 'modMix', 'modDepth', 'modFb', 'mono', 'modRate']) s[k] += (t[k] - s[k]) * kF;
       s.hp *= Math.pow(t.hp / s.hp, kS); s.lp *= Math.pow(t.lp / s.lp, kS); s.eqF *= Math.pow(t.eqF / s.eqF, kS); s.eqQ += (t.eqQ - s.eqQ) * kS;
       s.wet += ((this.on ? 1 : 0) - s.wet) * kF;
       if ((this.ctr++ & 15) === 0) {
@@ -254,9 +264,28 @@ class InaccurateDrive extends AudioWorkletProcessor {
       const p = this.phase;
       let osc = ev.wave === 0 ? 2 * p - 1 - blep(p, dt) : ev.wave === 1 ? (p < 0.5 ? 1 : -1) + blep(p, dt) - blep((p + 0.5) % 1, dt) : 1 - 4 * Math.abs(p - 0.5);
       x += osc * Math.min(1, this.env * 4) * 0.35 * s.synthMix * s.cut;
-      // drive
-      const g = s.g, norm = 0.3 / Math.tanh(g * 0.3);
-      x = Math.tanh(g * x + 0.08 * g * x * x) * norm;
+      // gain stage: crossfade of clipping types
+      const g = s.g; let y = 0;
+      if (s.wClean > 1e-4) y += x * s.wClean;
+      if (s.wBoost > 1e-4) y += Math.tanh(x * s.gb * 0.9) / 0.9 * s.wBoost;
+      { // overdrive (TS style): clip the mids above ~720 Hz, keep clean lows
+        const a = 0.91; const hpo = a * (this.odHp + x - this.odX1); this.odHp = hpo; this.odX1 = x;
+        if (s.wOd > 1e-4) y += (0.55 * x + Math.tanh(g * hpo + 0.08 * g * hpo * hpo) * 0.3 / Math.tanh(g * 0.3)) * s.wOd;
+      }
+      if (s.wDist > 1e-4) { // hard-knee clip, then smooth the fizz
+        const q = g * x, d = q / Math.pow(1 + Math.pow(Math.abs(q), 5), 0.2);
+        const k = g * 0.3, nd = 0.3 * Math.pow(1 + Math.pow(k, 5), 0.2) / k;
+        this.distLp += (d * nd - this.distLp) * 0.55;
+        y += this.distLp * s.wDist;
+      }
+      if (s.wFuzz > 1e-4) { // uneven hard clip with bias, DC blocked, gated as notes fade
+        const q = g * 1.8 * x + 0.3;
+        let f = q > 0 ? Math.tanh(q * 1.5) : 0.45 * Math.tanh(q * 2.2 / 0.45);
+        const dc = f - this.fzDcX + 0.995 * this.fzDcY; this.fzDcX = f; this.fzDcY = dc;
+        const gate = Math.min(1, Math.max(0, (this.env - 0.0015) / 0.008));
+        y += dc * 0.24 * gate * s.wFuzz;
+      }
+      x = y;
       // filters + EQ
       x = this.hp[1].run(this.hp[0].run(x));
       x = this.lp[1].run(this.lp[0].run(x));

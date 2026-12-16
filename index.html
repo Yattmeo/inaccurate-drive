@@ -234,6 +234,10 @@ select.narrow{flex:0 1 150px}
 .st input:disabled{opacity:.35}
 .st output{text-align:right;font-size:14px;color:var(--mute);font-variant-numeric:tabular-nums}
 @media(max-width:520px){.st{grid-template-columns:minmax(0,1fr) 46px}.st .chip{grid-column:1/-1}}
+.ctypes{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 8px 14px}
+.ct{border:1px solid var(--line);border-radius:8px;background:#111114;color:var(--mute);padding:6px 12px;min-height:36px;font-size:14px;cursor:pointer}
+.ct[aria-pressed=true]{color:#ffb3b5;border-color:#6b2a2d;background:#2a1517}
+.ct:disabled{opacity:.35;cursor:default}
 .chip i{width:9px;height:9px;border-radius:50%;background:#444}
 .chip[aria-pressed=true]{color:var(--ink);border-color:#4a4a52}
 .chip[aria-pressed=true] i{background:var(--red)}
@@ -252,7 +256,8 @@ select.narrow{flex:0 1 150px}
   <div class="card">
     <h2>What it rolls <button class="btn small" id="tunereset" type="button">Default tuning</button></h2>
     <div class="stages" id="chips"></div>
-    <p class="msg">The switch turns a stage on or off. The slider sets how far that stage can move on each roll. For a chance event (cut, synth, pitch, octave, false mono), it also sets how often it happens.</p>
+    <p class="msg">The switch turns a stage on or off. The slider sets how far that stage can move on each roll. For a chance event (cut, synth, pitch, octave, false mono), it also sets how often it happens. For clipping type, it sets how often the type changes, and the buttons choose which types the roll can pick.</p>
+    <p class="msg" id="cliphint"></p>
   </div>
 
   <div class="card" id="lastcard">
@@ -271,7 +276,7 @@ const $ = id => document.getElementById(id);
 const DI = [['pluck','Pluck'],['mayer','Mayer (clean lead)'],['cream','Cream'],['hotrod','Hotrod'],['power','Power chords'],['jazz-hop','Jazz Hop'],['smooth','Smooth'],['hammer-lead','Hammer Lead']];
 const MODELS = [['jcm','Marshall JCM800'],['deluxe-a2','Fender Deluxe Reverb'],['ac10','Vox AC10'],['dumble','Dumble Overdrive Special'],['5153','Boosted EVH 5153'],['jc','Roland JC-120']];
 const IRS = [['celestion','Celestion G12 Vintage'],['mesa','Mesa 4x12 OS'],['eminence','Eminence Governor'],['spring','Fender spring reverb']];
-const STAGES = [['stereo','Stereo position'],['mono','Stereo or false mono'],['drive','Drive amount'],['filter','High-pass / low-pass'],['eq','EQ bump'],['cut','Chance to cut out'],['synth','Synth blend'],['pitch','Pitch shift'],['octave','Octave'],['mod','Modulation']];
+const STAGES = [['stereo','Stereo position'],['mono','Stereo or false mono'],['drive','Drive amount'],['clip','Clipping type'],['filter','High-pass / low-pass'],['eq','EQ bump'],['cut','Chance to cut out'],['synth','Synth blend'],['pitch','Pitch shift'],['octave','Octave'],['mod','Modulation']];
 
 $('di').innerHTML = DI.map(([v,n]) => `<option value="${v}">${n}</option>`).join('');
 $('model').innerHTML = MODELS.map(([v,n]) => `<option value="${v}">${n}</option>`).join('');
@@ -298,10 +303,11 @@ $('ir').innerHTML = IRS.map(([v,n]) => `<option value="${v}">${n}</option>`).joi
 }
 
 // ---------- state ----------
-const SENS = { stereo: 1, mono: 1, drive: 0.9, filter: 0.66, eq: 0.86, cut: 0.6, synth: 0.6, pitch: 0.6, octave: 0.7, mod: 0.8 };
-const state = { knobs: { random: 0.55, lower: 0.2, upper: 0.8 }, on: true, hold: false, enable: Object.fromEntries(STAGES.map(([k]) => [k, true])), sens: { ...SENS } };
-try { const saved = JSON.parse(localStorage.getItem('id-sim') || 'null'); if (saved) { Object.assign(state.knobs, saved.knobs || {}); Object.assign(state.enable, saved.enable || {}); Object.assign(state.sens, saved.sens || {}); } } catch (e) {}
-const save = () => { try { localStorage.setItem('id-sim', JSON.stringify({ knobs: state.knobs, enable: state.enable, sens: state.sens })); } catch (e) {} };
+const CLIPS = [['boost','Boost'],['od','Overdrive'],['dist','Distortion'],['fuzz','Fuzz']];
+const SENS = { clip: 0.5, stereo: 1, mono: 1, drive: 0.9, filter: 0.66, eq: 0.86, cut: 0.6, synth: 0.6, pitch: 0.6, octave: 0.7, mod: 0.8 };
+const state = { knobs: { random: 0.55, lower: 0.2, upper: 0.8 }, on: true, hold: false, enable: Object.fromEntries(STAGES.map(([k]) => [k, true])), sens: { ...SENS }, clipAllow: { boost: true, od: true, dist: true, fuzz: true } };
+try { const saved = JSON.parse(localStorage.getItem('id-sim') || 'null'); if (saved) { Object.assign(state.knobs, saved.knobs || {}); Object.assign(state.enable, saved.enable || {}); Object.assign(state.sens, saved.sens || {}); Object.assign(state.clipAllow, saved.clipAllow || {}); } } catch (e) {}
+const save = () => { try { localStorage.setItem('id-sim', JSON.stringify({ knobs: state.knobs, enable: state.enable, sens: state.sens, clipAllow: state.clipAllow })); } catch (e) {} };
 
 let ctx, pedal, inGain, master, chainL, chainR, ampL, ampR, cabL, cabR, srcNode, live, anaL, anaR, buffers = {}, playing = false;
 const send = m => pedal && pedal.port.postMessage(m);
@@ -350,7 +356,9 @@ press('fs-hold', () => { state.hold = !state.hold; send({ hold: state.hold }); }
 $('rollnow').addEventListener('click', () => send({ rollNow: true }));
 
 // ---------- stage chips ----------
-$('chips').innerHTML = STAGES.map(([k,n]) => `<div class="st"><button type="button" class="chip" data-k="${k}" aria-pressed="${state.enable[k]}"><i></i>${n}</button><input type="range" min="0" max="100" step="1" data-k="${k}" aria-label="How far: ${n}"><output data-k="${k}"></output></div>`).join('');
+$('chips').innerHTML = STAGES.map(([k,n]) => `<div class="st"><button type="button" class="chip" data-k="${k}" aria-pressed="${state.enable[k]}"><i></i>${n}</button><input type="range" min="0" max="100" step="1" data-k="${k}" aria-label="${k === 'clip' ? 'How often the clipping type changes' : 'How far: ' + n}"><output data-k="${k}"></output></div>` +
+  (k === 'clip' ? `<div class="ctypes" role="group" aria-label="Clipping types the roll can pick">${CLIPS.map(([c, cn]) => `<button type="button" class="ct" data-c="${c}" aria-pressed="${state.clipAllow[c]}">${cn}</button>`).join('')}</div>` : '')).join('');
+function drawClips() { document.querySelectorAll('#chips .ct').forEach(b => { b.setAttribute('aria-pressed', !!state.clipAllow[b.dataset.c]); b.disabled = !state.enable.clip || !state.enable.drive; }); }
 function drawStages() {
   document.querySelectorAll('#chips .st').forEach(row => {
     const k = row.querySelector('.chip').dataset.k, sl = row.querySelector('input');
@@ -358,9 +366,16 @@ function drawStages() {
     sl.value = Math.round(state.sens[k] * 100); sl.disabled = !state.enable[k];
     row.querySelector('output').textContent = sl.value + '%';
   });
+  drawClips();
 }
 drawStages();
 $('chips').addEventListener('click', e => {
+  const c = e.target.closest('.ct');
+  if (c) {
+    const k = c.dataset.c, next = { ...state.clipAllow, [k]: !state.clipAllow[k] };
+    if (!Object.values(next).some(Boolean)) { msg('cliphint', 'Keep at least one clipping type on.', true); return; }
+    state.clipAllow = next; drawClips(); send({ clipAllow: state.clipAllow }); save(); msg('cliphint', ''); return;
+  }
   const b = e.target.closest('.chip'); if (!b) return;
   const k = b.dataset.k; state.enable[k] = !state.enable[k];
   drawStages(); send({ enable: state.enable }); save();
@@ -372,7 +387,7 @@ $('chips').addEventListener('input', e => {
   send({ sens: state.sens });
 });
 $('chips').addEventListener('change', save);
-$('tunereset').addEventListener('click', () => { state.sens = { ...SENS }; drawStages(); send({ sens: state.sens }); save(); });
+$('tunereset').addEventListener('click', () => { state.sens = { ...SENS }; state.clipAllow = { boost: true, od: true, dist: true, fuzz: true }; drawStages(); send({ sens: state.sens, clipAllow: state.clipAllow }); save(); });
 
 // ---------- readout ----------
 const NOTES = ['C','C#','D','D#','E','F','F#','G','G#','A','A#','B'];
@@ -390,7 +405,7 @@ function showRoll(r) {
   ring.querySelector('.ring').setAttribute('stroke', col); ring.querySelector('.glow').style.color = col;
   const m = v.mod;
   const rows = [
-    ['Drive', v.drive == null ? off('off') : `<span>+${v.drive.toFixed(0)} dB</span>${bar(0, v.drive / 42 * 100)}`],
+    ['Drive', v.drive == null ? off('off') : v.clip === 'boost' ? `${on('Boost')}<span>+${v.boostDb.toFixed(1)} dB level into the amp</span>${bar(0, v.boostDb / 12 * 100)}` : `${on({ od: 'Overdrive', dist: 'Distortion', fuzz: 'Fuzz' }[v.clip] || 'Overdrive')}<span>+${v.drive.toFixed(0)} dB gain</span>${bar(0, v.drive / 42 * 100)}`],
     ['Filter', `<span>HP ${hz(v.hp)} · LP ${hz(v.lp)}</span>${bar(logPos(v.hp), logPos(v.lp))}`],
     ['EQ bump', Math.abs(v.eqG) < .05 ? off('flat') : `<span>${v.eqG > 0 ? '+' : ''}${v.eqG.toFixed(1)} dB at ${hz(v.eqF)}</span>${bar(logPos(v.eqF) - 1, logPos(v.eqF) + 1)}`],
     ['Stereo', v.mono ? on('False mono') : `<span>Pan ${v.pan === 0 ? 'centre' : (v.pan < 0 ? 'L ' : 'R ') + Math.round(Math.abs(v.pan) * 100) + '%'} · width ${v.width.toFixed(1)} ms</span>${bar(50 + Math.min(0, v.pan) * 50, 50 + Math.max(0, v.pan) * 50)}`],
@@ -400,7 +415,7 @@ function showRoll(r) {
   $('readout').innerHTML = rows.map(([k, h]) => `<div class="rd"><b>${k}</b><div class="val">${h}</div></div>`).join('');
   $('lastcard').classList.remove('flash'); void $('lastcard').offsetWidth; $('lastcard').classList.add('flash');
 }
-showRoll({ roll: 0, hue: 0, values: { drive: 22, hp: 120, lp: 6000, eqF: 800, eqG: 0, pan: 0, width: 0, mono: false, cut: false, synth: null, pitch: null, octave: null, mod: { type: 'chorus', rate: .8, depth: .5, mix: .5, fb: 0, stages: 4 }, note: 0 } });
+showRoll({ roll: 0, hue: 0, values: { drive: 22, clip: 'od', boostDb: 7, hp: 120, lp: 6000, eqF: 800, eqG: 0, pan: 0, width: 0, mono: false, cut: false, synth: null, pitch: null, octave: null, mod: { type: 'chorus', rate: .8, depth: .5, mix: .5, fb: 0, stages: 4 }, note: 0 } });
 
 // ---------- audio ----------
 const msg = (id, t, err) => { const p = $(id); p.textContent = t; p.classList.toggle('err', !!err); };
@@ -413,7 +428,7 @@ async function boot() {
     await ctx.audioWorklet.addModule('pedal-worklet.js');
     pedal = new AudioWorkletNode(ctx, 'inaccurate-drive', { numberOfInputs: 1, numberOfOutputs: 1, outputChannelCount: [2], channelCount: 1, channelCountMode: 'explicit' });
     pedal.port.onmessage = e => e.data.values && showRoll(e.data);
-    send({ knobs: state.knobs, enable: state.enable, sens: state.sens, on: state.on, hold: state.hold });
+    send({ knobs: state.knobs, enable: state.enable, sens: state.sens, clipAllow: state.clipAllow, on: state.on, hold: state.hold });
     inGain = ctx.createGain(); inGain.gain.value = db(+$('ingain').value); inGain.connect(pedal);
     const split = ctx.createChannelSplitter(2); pedal.connect(split);
     const engine = await NamEngine.attach(ctx, { assetBaseUrl: new URL('nam/', location.href) });
@@ -608,7 +623,7 @@ function getPreset() {
   RIG.selects.forEach(id => rig[id] = $(id).value);
   RIG.checks.forEach(id => rig[id] = $(id).checked);
   RIG.sliders.forEach(id => rig[id] = +$(id).value);
-  return { app: 'inaccurate-drive', version: 2, knobs: { ...state.knobs }, bypassOn: state.on, hold: state.hold, enable: { ...state.enable }, sens: { ...state.sens }, rig };
+  return { app: 'inaccurate-drive', version: 2, knobs: { ...state.knobs }, bypassOn: state.on, hold: state.hold, enable: { ...state.enable }, sens: { ...state.sens }, clipAllow: { ...state.clipAllow }, rig };
 }
 async function applyPreset(p) {
   if (!p || p.app !== 'inaccurate-drive') throw new Error('not an Inaccurate Drive preset');
@@ -620,8 +635,9 @@ async function applyPreset(p) {
     if (p.enable && k in p.enable) state.enable[k] = !!p.enable[k];
     const v = p.sens ? +p.sens[k] : NaN; state.sens[k] = isFinite(v) ? Math.min(1, Math.max(0, v)) : SENS[k];
   });
+  if (p.clipAllow) { CLIPS.forEach(([c]) => { if (c in p.clipAllow) state.clipAllow[c] = !!p.clipAllow[c]; }); if (!Object.values(state.clipAllow).some(Boolean)) state.clipAllow.od = true; }
   drawStages();
-  send({ knobs: state.knobs, enable: state.enable, sens: state.sens, on: state.on, hold: state.hold });
+  send({ knobs: state.knobs, enable: state.enable, sens: state.sens, clipAllow: state.clipAllow, on: state.on, hold: state.hold });
   const r = p.rig || {};
   let reloadModel = false, reloadIr = false;
   RIG.selects.forEach(id => { if (r[id] != null && $(id).querySelector(`option[value="${CSS.escape(String(r[id]))}"]`) && $(id).value !== r[id]) { $(id).value = r[id]; if (id === 'model') reloadModel = true; if (id === 'ir') reloadIr = true; } });
