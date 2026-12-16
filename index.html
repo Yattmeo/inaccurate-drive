@@ -514,9 +514,21 @@ async function fillDevices() {
   $('outdev').innerHTML = '<option value="">Output: system default</option>' + outs.filter(d => d.deviceId !== 'default').map(d => `<option value="${esc(d.deviceId)}">Output: ${esc(d.label || 'device')}</option>`).join('');
   $('outdev').value = liveCfg.out && outs.some(d => d.deviceId === liveCfg.out) ? liveCfg.out : '';
 }
+let hwRate = null;
 function showLatency() {
-  const ms = Math.round(((ctx.baseLatency || 0) + (ctx.outputLatency || 0)) * 1000);
-  msg('latmsg', `Using ${live.channelCount}-channel input. Browser audio latency is about ${ms || '?'} ms, plus your interface. Use headphones or monitors, not laptop speakers.`);
+  if (!live) return;
+  const st = live.stream.getAudioTracks()[0].getSettings();
+  const inMs = st.latency ? st.latency * 1000 : null;
+  const outMs = ((ctx.baseLatency || 0) + (ctx.outputLatency || 0)) * 1000;
+  if (hwRate === null) { try { const t = new AudioContext(); hwRate = t.sampleRate; t.close(); } catch (e) { hwRate = 0; } }
+  const inRate = st.sampleRate || 0;
+  const parts = [`Delay: about ${Math.round((inMs || 0) + outMs)} ms in the browser` + (inMs ? ` (input ${Math.round(inMs)} ms, output ${Math.round(outMs)} ms)` : ` (output ${Math.round(outMs)} ms; input not reported)`) + ', plus your interface.'];
+  const mism = [inRate, hwRate].filter(r => r && r !== ctx.sampleRate);
+  if (mism.length) parts.push(`Your interface runs at ${(mism[0] / 1000).toFixed(1)} kHz, but the simulator runs at 48 kHz, so the browser resamples and adds delay. Set the interface to 48 kHz (on a Mac: Audio MIDI Setup) and reload this page.`);
+  else parts.push('Sample rate matches at 48 kHz.');
+  parts.push('Use wired headphones or monitors. Bluetooth adds 150 ms or more.');
+  if (!/Chrome|Edg\//.test(navigator.userAgent) || /Firefox/.test(navigator.userAgent)) parts.push('Chrome or Edge gives the lowest delay.');
+  msg('latmsg', parts.join(' '));
 }
 async function openLive(deviceId, channel) {
   if (live) { live.close(); live = null; }

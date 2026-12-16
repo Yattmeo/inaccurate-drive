@@ -34,7 +34,7 @@ class Delay {
 
 // Two-tap delay-line pitch shifter with sin^2 crossfade.
 class Shifter {
-  constructor(sr) { this.d = new Delay(16384); this.W = Math.floor(sr * 0.045); this.p = 0; this.ratio = 1; }
+  constructor(sr) { this.d = new Delay(16384); this.W = Math.floor(sr * 0.024); this.p = 0; this.ratio = 1; } // 24 ms window: ~12 ms average delay
   run(x) {
     this.d.write(x);
     this.p += (1 - this.ratio) / this.W; this.p -= Math.floor(this.p);
